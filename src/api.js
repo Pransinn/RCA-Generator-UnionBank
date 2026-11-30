@@ -1,5 +1,3 @@
-import axios from 'axios';
-
 const COPILOT_ENDPOINT =
   'https://default7f8659fe31d247c681faf2583be916.40.environment.api.powerplatform.com/copilotstudio/agenticruntime/3p/dataverse-backed/authenticated/bots/crba2_rca_itRYmt/conversations?api-version=2022-03-01-preview';
 
@@ -50,38 +48,41 @@ function buildPolishedSections(formData = {}) {
 
 export async function generateRCADraft(formData) {
   const sections = buildPolishedSections(formData);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
 
   try {
-    const response = await axios.post(
-      COPILOT_ENDPOINT,
-      {
+    const response = await fetch(COPILOT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         type: 'message',
         from: { id: 'rca-react-client' },
         text: `GENERATE_RCA_DRAFT: ${JSON.stringify(formData)}`
-      },
-      {
-        headers: { 'Content-Type': 'application/json' },
-        timeout: 4500
+      }),
+      signal: controller.signal
+    });
+
+    clearTimeout(timer);
+
+    if (response.ok) {
+      const data = await response.json();
+      const aiReply = data?.text || data?.reply || data?.message || '';
+
+      if (typeof aiReply === 'string' && aiReply.trim().length > 0) {
+        return {
+          source: 'Copilot Studio Agent',
+          text: aiReply.trim(),
+          fields: {
+            ...sections,
+            rootCauseAnalysis: aiReply.trim()
+          }
+        };
       }
-    );
-
-    const aiReply =
-      response?.data?.text ||
-      response?.data?.reply ||
-      response?.data?.message ||
-      '';
-
-    if (typeof aiReply === 'string' && aiReply.trim().length > 0) {
-      return {
-        source: 'Copilot Studio Agent',
-        text: aiReply.trim(),
-        fields: {
-          ...sections,
-          rootCauseAnalysis: aiReply.trim()
-        }
-      };
     }
   } catch {
+    clearTimeout(timer);
+    // Graceful fallback when browser calls an authenticated Power Platform endpoint
   }
 
   return {
