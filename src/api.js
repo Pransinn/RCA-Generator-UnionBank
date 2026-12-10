@@ -28,7 +28,7 @@ function formatBulletLines(rawText) {
   return items.map((item) => `• ${item}`).join('\n');
 }
 
-function buildPolishedSections(formData = {}) {
+function buildFallbackSections(formData = {}) {
   const problemStatement = formData.problemStatement
     ? `During the incident window, ${polishSentence(formData.problemStatement).replace(/^[A-Z]/, (c) => c.toLowerCase())}`
     : '';
@@ -46,8 +46,43 @@ function buildPolishedSections(formData = {}) {
   };
 }
 
+function formatPlainText(fields) {
+  return [
+    fields.problemStatement,
+    fields.immediateAction,
+    fields.rootCauseAnalysis,
+    fields.correctiveActions,
+    fields.preventiveActions
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 export async function generateRCADraft(formData) {
-  const sections = buildPolishedSections(formData);
+  // 1. Primary: Call Vercel Serverless AI Function (Universal Translation + Grammar Structuring)
+  try {
+    const aiResponse = await fetch('/api/generate-rca', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData)
+    });
+
+    if (aiResponse.ok) {
+      const data = await aiResponse.json();
+      if (data?.fields) {
+        return {
+          source: data.source || 'AI RCA Standardization Engine',
+          text: formatPlainText(data.fields),
+          fields: data.fields
+        };
+      }
+    }
+  } catch {
+    // Continue to Copilot Studio / local fallback if running locally without Vercel backend
+  }
+
+  // 2. Secondary: Attempt Direct Copilot Studio Endpoint
+  const fallbackSections = buildFallbackSections(formData);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
 
@@ -70,32 +105,25 @@ export async function generateRCADraft(formData) {
       const aiReply = data?.text || data?.reply || data?.message || '';
 
       if (typeof aiReply === 'string' && aiReply.trim().length > 0) {
+        const copilotFields = {
+          ...fallbackSections,
+          rootCauseAnalysis: aiReply.trim()
+        };
         return {
           source: 'Copilot Studio Agent',
-          text: aiReply.trim(),
-          fields: {
-            ...sections,
-            rootCauseAnalysis: aiReply.trim()
-          }
+          text: formatPlainText(copilotFields),
+          fields: copilotFields
         };
       }
     }
   } catch {
     clearTimeout(timer);
-    // Graceful fallback when browser calls an authenticated Power Platform endpoint
   }
 
+  // 3. Offline / Local Safety Fallback
   return {
     source: 'Copilot Studio RCA Workflow',
-    text: [
-      sections.problemStatement,
-      sections.immediateAction,
-      sections.rootCauseAnalysis,
-      sections.correctiveActions,
-      sections.preventiveActions
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
-    fields: sections
+    text: formatPlainText(fallbackSections),
+    fields: fallbackSections
   };
 }
