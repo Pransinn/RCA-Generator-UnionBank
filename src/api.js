@@ -10,6 +10,8 @@ function polishSentence(raw) {
     .replace(/\bdidnt\b/gi, 'did not')
     .replace(/\bwasnt\b/gi, 'was not')
     .replace(/\bwerent\b/gi, 'were not')
+    .replace(/\bcant\b/gi, 'cannot')
+    .replace(/\bwont\b/gi, 'will not')
     .replace(/\bconfig\b/gi, 'configuration')
     .replace(/\bapp\b/gi, 'application')
     .replace(/\bdevs\b/gi, 'developers')
@@ -29,18 +31,10 @@ function formatBulletLines(rawText) {
 }
 
 function buildFallbackSections(formData = {}) {
-  const problemStatement = formData.problemStatement
-    ? `During the incident window, ${polishSentence(formData.problemStatement).replace(/^[A-Z]/, (c) => c.toLowerCase())}`
-    : '';
-
-  const rootCauseAnalysis = formData.rootCauseDetails
-    ? `The issue was caused by ${polishSentence(formData.rootCauseDetails).replace(/^[A-Z]/, (c) => c.toLowerCase())} As a result, affected users experienced service disruption until mitigation was applied.`
-    : '';
-
   return {
-    problemStatement,
+    problemStatement: polishSentence(formData.problemStatement),
     immediateAction: formatBulletLines(formData.immediateAction),
-    rootCauseAnalysis,
+    rootCauseAnalysis: polishSentence(formData.rootCauseDetails),
     correctiveActions: formatBulletLines(formData.correctiveActions),
     preventiveActions: formatBulletLines(formData.preventiveActions)
   };
@@ -59,6 +53,8 @@ function formatPlainText(fields) {
 }
 
 export async function generateRCADraft(formData) {
+  let lastError = '';
+
   // 1. Primary: Call Vercel Serverless AI Function (Universal Translation + Grammar Structuring)
   try {
     const aiResponse = await fetch('/api/generate-rca', {
@@ -67,18 +63,19 @@ export async function generateRCADraft(formData) {
       body: JSON.stringify(formData)
     });
 
-    if (aiResponse.ok) {
-      const data = await aiResponse.json();
-      if (data?.fields) {
-        return {
-          source: data.source || 'AI RCA Standardization Engine',
-          text: formatPlainText(data.fields),
-          fields: data.fields
-        };
-      }
+    const data = await aiResponse.json().catch(() => ({}));
+
+    if (aiResponse.ok && data?.fields) {
+      return {
+        source: data.source || 'AI Translation & Grammar Engine',
+        text: formatPlainText(data.fields),
+        fields: data.fields
+      };
     }
-  } catch {
-    // Continue to Copilot Studio / local fallback if running locally without Vercel backend
+
+    lastError = data?.details || data?.error || `HTTP ${aiResponse.status}`;
+  } catch (err) {
+    lastError = err?.message || 'Network error calling /api/generate-rca';
   }
 
   // 2. Secondary: Attempt Direct Copilot Studio Endpoint
@@ -120,9 +117,9 @@ export async function generateRCADraft(formData) {
     clearTimeout(timer);
   }
 
-  // 3. Offline / Local Safety Fallback
+  // 3. Offline / Local Safety Fallback with Diagnostic Reason
   return {
-    source: 'Copilot Studio RCA Workflow',
+    source: `Offline Fallback (${lastError})`,
     text: formatPlainText(fallbackSections),
     fields: fallbackSections
   };

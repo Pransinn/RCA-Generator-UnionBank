@@ -338,3 +338,246 @@ export function downloadRCAPDF(meta = {}, sections = {}) {
 
   doc.save(safeName);
 }
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, '<br/>');
+}
+
+export function downloadRCADoc(meta = {}, sections = {}) {
+  const title = escapeHtml(meta.incidentTitle || 'Root Cause Analysis Report');
+  const severity = escapeHtml(meta.severity || 'Standard Severity');
+  const reported = escapeHtml(meta.reportedFormatted || 'N/A');
+  const resolved = escapeHtml(meta.resolvedFormatted || 'N/A');
+  const duration = escapeHtml(meta.durationFormatted || 'N/A');
+  const systems = escapeHtml(meta.systemsAffected || 'N/A');
+  const amount = escapeHtml(meta.estimatedAmountAffected || 'N/A');
+  const detection = escapeHtml(meta.incidentDetection || 'N/A');
+  const problem = escapeHtml(sections.problemStatement || 'N/A');
+  const immediate = escapeHtml(sections.immediateAction || 'N/A');
+  const rootCause = escapeHtml(sections.rootCauseAnalysis || 'N/A');
+  const corrective = escapeHtml(sections.correctiveActions || 'N/A');
+  const preventive = escapeHtml(sections.preventiveActions || 'N/A');
+  const preparedBy = escapeHtml(meta.preparedBy || 'N/A');
+  const reviewedBy = escapeHtml(meta.reviewedBy || 'N/A');
+
+  const wordHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:w="urn:schemas-microsoft-com:office:word"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta charset="utf-8" />
+      <title>${title}</title>
+      <style>
+        @page WordSection1 {
+          size: 29.7cm 21.0cm;
+          mso-page-orientation: landscape;
+          margin: 1.2cm 1.2cm 1.2cm 1.2cm;
+        }
+        div.WordSection1 { page: WordSection1; }
+        body {
+          font-family: Calibri, Arial, sans-serif;
+          color: #1e293b;
+          font-size: 10pt;
+        }
+        table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+        .header-table td {
+          border-bottom: 3px solid #ff6b00;
+          padding-bottom: 8px;
+        }
+        .title {
+          font-size: 15pt;
+          font-weight: bold;
+          color: #1c1917;
+        }
+        .severity {
+          font-size: 10pt;
+          font-weight: bold;
+          color: #c2410c;
+        }
+        .internal-badge {
+          background-color: #1c1917;
+          color: #ffffff;
+          text-align: center;
+          padding: 6px 14px;
+          font-weight: bold;
+          font-size: 9.5pt;
+        }
+        .internal-sub {
+          font-size: 8pt;
+          font-style: italic;
+          color: #fdba74;
+        }
+        .grid-table td.col {
+          width: 50%;
+          vertical-align: top;
+          padding: 4px;
+        }
+        .box {
+          border: 1px solid #94a3b8;
+          margin-bottom: 8px;
+          width: 100%;
+        }
+        .box-header {
+          background-color: #fff7ed;
+          color: #c2410c;
+          font-weight: bold;
+          font-size: 9.5pt;
+          padding: 5px 8px;
+          border-bottom: 1px solid #fed7aa;
+        }
+        .box-header-neutral {
+          background-color: #f1f5f9;
+          color: #1e293b;
+          font-weight: bold;
+          font-size: 9.5pt;
+          padding: 5px 8px;
+          border-bottom: 1px solid #cbd5e1;
+        }
+        .box-body {
+          padding: 7px 8px;
+          font-size: 9.5pt;
+          line-height: 1.4;
+        }
+        .sub-note {
+          font-size: 8pt;
+          font-style: italic;
+          color: #64748b;
+        }
+        .footer-note {
+          font-size: 8pt;
+          color: #475569;
+          padding-top: 6px;
+        }
+        .ub-brand {
+          font-weight: bold;
+          color: #ff6b00;
+          font-size: 11pt;
+          text-align: right;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="WordSection1">
+        <table class="header-table">
+          <tr>
+            <td>
+              <div class="title">${title}</div>
+              <div class="severity">${severity}</div>
+            </td>
+            <td style="width: 240px;">
+              <div class="internal-badge">
+                INTERNAL USE ONLY<br/>
+                <span class="internal-sub">ITSG – Service Management</span>
+              </div>
+            </td>
+          </tr>
+        </table>
+        <br/>
+        <table class="grid-table">
+          <tr>
+            <td class="col">
+              <table class="box">
+                <tr><td class="box-header">Problem Statement</td></tr>
+                <tr><td class="box-body">${problem}</td></tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header">Incident Duration (${duration})</td></tr>
+                <tr>
+                  <td class="box-body">
+                    <strong>Reported Date/Time:</strong> ${reported}<br/>
+                    <strong>Resolved Date/Time:</strong> ${resolved}
+                  </td>
+                </tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header">Systems / Services Affected</td></tr>
+                <tr>
+                  <td class="box-body">
+                    ${systems}<br/>
+                    <strong>Estimated Amount Affected:</strong> ${amount}
+                  </td>
+                </tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header">Root Cause Analysis</td></tr>
+                <tr><td class="box-body">${rootCause}</td></tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header-neutral">Prepared By</td></tr>
+                <tr><td class="box-body"><strong>${preparedBy}</strong></td></tr>
+              </table>
+            </td>
+
+            <td class="col">
+              <table class="box">
+                <tr><td class="box-header">Incident Detection</td></tr>
+                <tr><td class="box-body">${detection}</td></tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header">Immediate Action Taken</td></tr>
+                <tr><td class="box-body">${immediate}</td></tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header">Action Plans</td></tr>
+                <tr>
+                  <td class="box-body">
+                    <div class="sub-note">Corrective and preventive actions including target dates, responsible team, and PBI ticket if available.</div><br/>
+                    <strong>Corrective:</strong><br/>${corrective}<br/><br/>
+                    <strong>Preventive:</strong><br/>${preventive}
+                  </td>
+                </tr>
+              </table>
+
+              <table class="box">
+                <tr><td class="box-header-neutral">Reviewed and Approved By</td></tr>
+                <tr><td class="box-body"><strong>${reviewedBy}</strong></td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <table>
+          <tr>
+            <td class="footer-note">
+              <strong>IMPORTANT:</strong> <em>The details reflected in this document are for UnionBank internal use only and shall NOT be shared as an official statement to clients.</em> | <strong>RCA v3.2</strong>
+            </td>
+            <td class="ub-brand">UB UnionBank</td>
+          </tr>
+        </table>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const blob = new Blob(['\ufeff', wordHtml], {
+    type: 'application/msword;charset=utf-8'
+  });
+
+  const safeName =
+    (meta.incidentTitle || 'UnionBank_RCA_Report')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, '_') + '.doc';
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = safeName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
