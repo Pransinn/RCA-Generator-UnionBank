@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { generateRCADraft } from './api';
-import { downloadRCAPDF } from './pdfExport';
+import { downloadRCAPDF, downloadRCADoc } from './pdfExport';
 
 const INITIAL_FORM = {
   incidentTitle: '',
@@ -47,6 +47,7 @@ function formatDurationLabel(hours, minutes) {
 
 export default function App() {
   const [step, setStep] = useState('form');
+  const [aiStatus, setAiStatus] = useState('');
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [reviewSections, setReviewSections] = useState({
     problemStatement: '',
@@ -102,33 +103,38 @@ export default function App() {
 
     const result = await generateRCADraft(payload);
     setReviewSections(result.fields);
+    setAiStatus(result.source || '');
     setStep('review');
   };
 
   const handleResetAll = () => {
     setFormData(INITIAL_FORM);
+    setAiStatus('');
     setStep('form');
   };
 
+  const getExportMeta = () => ({
+    incidentTitle: formData.incidentTitle,
+    severity: formData.severity,
+    reportedFormatted: formatHumanDateTime(formData.reportedDateTime),
+    resolvedFormatted: formatHumanDateTime(formData.resolvedDateTime),
+    durationFormatted: formatDurationLabel(
+      formData.durationHours,
+      formData.durationMinutes
+    ),
+    systemsAffected: formData.systemsAffected,
+    estimatedAmountAffected: formData.estimatedAmountAffected,
+    incidentDetection: formData.incidentDetection,
+    preparedBy: formData.preparedBy,
+    reviewedBy: formData.reviewedBy
+  });
+
   const handleExportOfficialPDF = () => {
-    downloadRCAPDF(
-      {
-        incidentTitle: formData.incidentTitle,
-        severity: formData.severity,
-        reportedFormatted: formatHumanDateTime(formData.reportedDateTime),
-        resolvedFormatted: formatHumanDateTime(formData.resolvedDateTime),
-        durationFormatted: formatDurationLabel(
-          formData.durationHours,
-          formData.durationMinutes
-        ),
-        systemsAffected: formData.systemsAffected,
-        estimatedAmountAffected: formData.estimatedAmountAffected,
-        incidentDetection: formData.incidentDetection,
-        preparedBy: formData.preparedBy,
-        reviewedBy: formData.reviewedBy
-      },
-      reviewSections
-    );
+    downloadRCAPDF(getExportMeta(), reviewSections);
+  };
+
+  const handleExportOfficialDoc = () => {
+    downloadRCADoc(getExportMeta(), reviewSections);
   };
 
   return (
@@ -141,7 +147,7 @@ export default function App() {
             </div>
             <div className="brand">
               <h1>AI-Powered RCA Generator</h1>
-              <p>UnionBank ITSG – Service Management • Guided RCA & PDF Export</p>
+              <p>UnionBank ITSG – Service Management • Guided RCA & Document Export</p>
             </div>
           </div>
 
@@ -153,7 +159,7 @@ export default function App() {
               2. Generating Draft
             </span>
             <span className={`step-pill ${step === 'review' ? 'active' : ''}`}>
-              3. Review & Export PDF
+              3. Review & Export
             </span>
           </div>
         </div>
@@ -165,7 +171,7 @@ export default function App() {
             <div className="card-header">
               <h2 id="form-heading">Step 1: Incident Data Entry</h2>
               <p>
-                Enter the incident details below. Use the calendar and clock pickers to set exact timestamps.
+                Enter the incident details below in any language or shorthand. The AI engine will translate, correct grammar, and structure your RCA draft.
               </p>
             </div>
 
@@ -410,7 +416,7 @@ export default function App() {
           <section className="card loading-box" aria-live="polite">
             <div className="spinner" />
             <h2>Generating Standardized RCA Draft...</h2>
-            <p>Structuring your incident details into the UnionBank ITSG template.</p>
+            <p>Translating, fixing grammar, and structuring your incident into the UnionBank ITSG template.</p>
           </section>
         )}
 
@@ -422,7 +428,25 @@ export default function App() {
                 style={{ borderBottom: 'none', paddingBottom: 0, marginBottom: 0 }}
               >
                 <h2 id="review-heading">Step 2: Review & Edit RCA Draft</h2>
-                <p>Click inside any box below to edit text before exporting to PDF.</p>
+                <p>
+                  Click inside any box below to edit text, then choose <strong>.doc</strong> or <strong>.pdf</strong> to download.
+                  {aiStatus && (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        marginLeft: '8px',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: aiStatus.includes('Offline') ? '#fee2e2' : '#dcfce7',
+                        color: aiStatus.includes('Offline') ? '#991b1b' : '#166534'
+                      }}
+                    >
+                      {aiStatus}
+                    </span>
+                  )}
+                </p>
               </div>
 
               <div
@@ -438,10 +462,17 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleExportOfficialDoc}
+                  className="btn btn-primary"
+                >
+                  Download Word (.doc)
+                </button>
+                <button
+                  type="button"
                   onClick={handleExportOfficialPDF}
                   className="btn btn-success"
                 >
-                  Export Official PDF
+                  Download PDF (.pdf)
                 </button>
               </div>
             </div>
