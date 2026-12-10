@@ -55,7 +55,6 @@ function formatPlainText(fields) {
 export async function generateRCADraft(formData) {
   let lastError = '';
 
-  // 1. Primary: Call Vercel Serverless AI Function (Universal Translation + Grammar Structuring)
   try {
     const aiResponse = await fetch('/api/generate-rca', {
       method: 'POST',
@@ -78,7 +77,6 @@ export async function generateRCADraft(formData) {
     lastError = err?.message || 'Network error calling /api/generate-rca';
   }
 
-  // 2. Secondary: Attempt Direct Copilot Studio Endpoint
   const fallbackSections = buildFallbackSections(formData);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
@@ -117,7 +115,6 @@ export async function generateRCADraft(formData) {
     clearTimeout(timer);
   }
 
-  // 3. Offline / Local Safety Fallback with Diagnostic Reason
   return {
     source: `Offline Fallback (${lastError})`,
     text: formatPlainText(fallbackSections),
